@@ -10,9 +10,11 @@ class ApexTacticalView extends WatchUi.WatchFace {
 
     private var _provider as DataProvider;
     private var _isSleeping as Boolean = false;
+    private var _visualStyle as Number = 1; // 0 = Tactical Modern, 1 = 8-Bit Arcade
     private var _accentColor as Number = 0xFF8C1A;
     private var _accentDimColor as Number = 0x7C3F08;
     private var _secondaryColor as Number = 0x22D3EE;
+    private var _retro as Dictionary<Symbol, Number> = {};
     private var _showSeconds as Boolean = true;
     private var _aodMinimal as Boolean = true;
     private var _useCelsius as Boolean = false;
@@ -34,10 +36,12 @@ class ApexTacticalView extends WatchUi.WatchFace {
     }
 
     function reloadSettings() as Void {
+        _visualStyle = Settings.getNumber("VisualStyle", 1);
         var theme = Settings.getThemeColors();
         _accentColor = theme[:accent] as Number;
         _accentDimColor = theme[:accentDim] as Number;
         _secondaryColor = theme[:secondary] as Number;
+        _retro = Settings.getRetroPalette();
         _showSeconds = Settings.getBoolean("ShowSeconds", true);
         _aodMinimal = Settings.getBoolean("AodMinimal", true);
         _useCelsius = Settings.getBoolean("UseCelsius", false);
@@ -76,12 +80,21 @@ class ApexTacticalView extends WatchUi.WatchFace {
         dc.clear();
 
         if (dc has :setAntiAlias) {
-            dc.setAntiAlias(true);
+            dc.setAntiAlias(_visualStyle == 0);
         }
 
         var now = System.getClockTime();
         var dateInfo = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
         var data = _provider.collect();
+
+        if (_visualStyle == 1) {
+            if (_isSleeping && _aodMinimal) {
+                drawRetroAodView(dc, cx, cy, now, dateInfo, data);
+            } else {
+                drawRetroActiveView(dc, cx, cy, now, dateInfo, data);
+            }
+            return;
+        }
 
         if (_isSleeping && _aodMinimal) {
             drawAodView(dc, cx, cy, now, dateInfo, data);
@@ -361,6 +374,159 @@ class ApexTacticalView extends WatchUi.WatchFace {
         var pressStr = data.pressureHpa != null ? (data.pressureHpa as Float).format("%.0f") + " hPa" : "-- hPa";
         dc.setColor(0x64748B, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, y + 40, Graphics.FONT_XTINY, altStr + "  ·  " + pressStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    // -------------------------------------------------------------------------
+    // 8-BIT ARCADE MODE
+    // -------------------------------------------------------------------------
+    private function drawRetroActiveView(
+        dc as Dc,
+        cx as Number,
+        cy as Number,
+        now as System.ClockTime,
+        dateInfo as Gregorian.Info,
+        data as WatchData
+    ) as Void {
+        var primary = _retro[:primary] as Number;
+        var shadow = _retro[:shadow] as Number;
+        var accent = _retro[:accent] as Number;
+        var heart = _retro[:heart] as Number;
+        var energy = _retro[:energy] as Number;
+        var star = _retro[:star] as Number;
+        var border = _retro[:border] as Number;
+        var track = _retro[:track] as Number;
+        var muted = _retro[:muted] as Number;
+        var hp = _retro[:hp] as Number;
+
+        // Subtle stepped pixel corner markers framing the dial
+        dc.setColor(border, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < 12; i++) {
+            var ang = Math.toRadians(i * 30 - 90);
+            var rx = cx + Math.cos(ang) * 214;
+            var ry = cy + Math.sin(ang) * 214;
+            var sz = (i % 3 == 0) ? 8 : 4;
+            dc.fillRectangle(rx.toNumber() - sz / 2, ry.toNumber() - sz / 2, sz, sz);
+        }
+
+        // Top HP / Battery segmented bar
+        var batFrac = clamp01(data.batteryPct / 100.0);
+        var batColor = data.batteryPct <= 15 ? 0xEF4444 : hp;
+        dc.setColor(muted, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx - 72, 62, Graphics.FONT_XTINY, "HP", Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+        PixelRenderer.drawSegmentedBar(dc, cx - 62, 54, 10, 10, 14, 3, batFrac, batColor, track, border);
+        dc.setColor(accent, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx + 80, 62, Graphics.FONT_XTINY, data.batteryPct.toString() + "%", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Status line: 1P BT / MSG / Weather
+        var statusLine = (data.phoneConnected ? "1P BT" : "NO BT") + "  MSG:" + data.notificationCount.toString() + "  " + _provider.formatTemp(data.tempC);
+        dc.setColor(energy, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 92, Graphics.FONT_XTINY, statusLine, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Date header
+        var dateStr = dateInfo.day_of_week.toUpper() + " " + dateInfo.day.format("%02d") + " " + dateInfo.month.toUpper();
+        dc.setColor(muted, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 118, Graphics.FONT_XTINY, dateStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Giant chunky 5x7 pixel-art digital time with blinking colon
+        var is24 = System.getDeviceSettings().is24Hour;
+        var hour = now.hour;
+        var amPm = "";
+        if (!is24) {
+            amPm = hour >= 12 ? "PM" : "AM";
+            hour = hour % 12;
+            if (hour == 0) {
+                hour = 12;
+            }
+        }
+        var sep = (now.sec % 2 == 0) ? ":" : " ";
+        var timeStr = hour.format("%02d") + sep + now.min.format("%02d");
+        PixelRenderer.drawPixelText(dc, timeStr, cx, 184, 11, 10, primary, shadow);
+
+        // Pixel seconds & AM/PM badge below clock
+        if (_showSeconds) {
+            PixelRenderer.drawPixelBox(dc, cx - 54, 232, 108, 28, border, null, 3);
+            var secTag = now.sec.format("%02d") + (is24 ? " 24H" : " " + amPm);
+            dc.setColor(accent, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, 246, Graphics.FONT_XTINY, secTag, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+
+        // Classic RPG stepped-border dialog box for core stats
+        var boxX = 62;
+        var boxY = 272;
+        var boxW = 330;
+        var boxH = 74;
+        PixelRenderer.drawPixelBox(dc, boxX, boxY, boxW, boxH, border, 0x05070D, 4);
+
+        // Heart Rate cell
+        PixelRenderer.drawSprite(dc, PixelRenderer.HEART_ICON, boxX + 26, boxY + 14, 4, heart);
+        var hrVal = data.heartRate != null ? data.heartRate.toString() : "--";
+        dc.setColor(primary, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(boxX + 40, boxY + 52, Graphics.FONT_SMALL, hrVal, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Body Battery cell
+        PixelRenderer.drawSprite(dc, PixelRenderer.BOLT_ICON, boxX + 154, boxY + 12, 4, energy);
+        var bbVal = data.bodyBattery != null ? data.bodyBattery.toString() : "--";
+        dc.setColor(primary, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(boxX + 164, boxY + 52, Graphics.FONT_SMALL, bbVal, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Training Readiness / Sleep Score cell
+        PixelRenderer.drawSprite(dc, PixelRenderer.STAR_ICON, boxX + 266, boxY + 12, 4, star);
+        var trVal = data.trainingReadiness != null ? data.trainingReadiness.toString() : (data.sleepScore != null ? data.sleepScore.toString() : "--");
+        dc.setColor(primary, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(boxX + 280, boxY + 52, Graphics.FONT_SMALL, trVal, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Steps XP segmented bar
+        var stepFrac = clamp01(data.steps.toFloat() / data.stepGoal.toFloat());
+        dc.setColor(muted, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx - 88, 368, Graphics.FONT_XTINY, "XP", Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+        PixelRenderer.drawSegmentedBar(dc, cx - 78, 361, 12, 9, 12, 2, stepFrac, energy, track, border);
+        dc.setColor(primary, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx + 66, 368, Graphics.FONT_XTINY, formatSteps(data.steps), Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Bottom RPG telemetry line
+        var altStr = "--";
+        if (data.altitudeM != null) {
+            altStr = _useMeters ? (data.altitudeM as Float).format("%.0f") + "m" : ((data.altitudeM as Float) * 3.28084).format("%.0f") + "ft";
+        }
+        var envLine = "SR " + data.sunriseStr + "  SS " + data.sunsetStr + "  " + altStr;
+        dc.setColor(muted, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 398, Graphics.FONT_XTINY, envLine, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    private function drawRetroAodView(
+        dc as Dc,
+        cx as Number,
+        cy as Number,
+        now as System.ClockTime,
+        dateInfo as Gregorian.Info,
+        data as WatchData
+    ) as Void {
+        var idx = now.min % 4;
+        var ox = (_shiftOffsets[idx])[0];
+        var oy = (_shiftOffsets[idx])[1];
+        var scx = cx + ox;
+        var scy = cy + oy;
+
+        var is24 = System.getDeviceSettings().is24Hour;
+        var hour = now.hour;
+        if (!is24) {
+            hour = hour % 12;
+            if (hour == 0) {
+                hour = 12;
+            }
+        }
+        var timeStr = hour.format("%02d") + ":" + now.min.format("%02d");
+
+        // Dim hollow pixel numerals stay well under the 10% AMOLED AOD pixel budget
+        PixelRenderer.drawHollowPixelText(dc, timeStr, scx, scy - 8, 10, 9, 0x64748B);
+
+        var dateStr = dateInfo.day_of_week.toUpper() + " " + dateInfo.day.format("%02d");
+        dc.setColor(0x475569, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(scx, scy - 78, Graphics.FONT_XTINY, dateStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        var hrStr = data.heartRate != null ? data.heartRate.toString() : "--";
+        dc.setColor(0x475569, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(scx, scy + 70, Graphics.FONT_XTINY, "HP " + data.batteryPct.toString() + "%  HR " + hrStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     private function formatSteps(steps as Number) as String {

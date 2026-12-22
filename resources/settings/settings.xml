@@ -1,4 +1,18 @@
 <settings>
+    <setting propertyKey="@Properties.VisualStyle" title="@Strings.VisualStyleTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.StyleTactical</listEntry>
+            <listEntry value="1">@Strings.Style8Bit</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.RetroPalette" title="@Strings.RetroPaletteTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.RetroArcade</listEntry>
+            <listEntry value="1">@Strings.RetroGameBoy</listEntry>
+            <listEntry value="2">@Strings.RetroDungeon</listEntry>
+            <listEntry value="3">@Strings.RetroCrt</listEntry>
+        </settingConfig>
+    </setting>
     <setting propertyKey="@Properties.AccentTheme" title="@Strings.ThemeTitle">
         <settingConfig type="list">
             <listEntry value="0">@Strings.ThemeAmber</listEntry>
