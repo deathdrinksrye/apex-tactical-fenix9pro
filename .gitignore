@@ -1,0 +1,14 @@
+# Build outputs
+bin/
+*.prg
+*.iq
+*.prg.debug.xml
+
+# Developer signing keys (never commit!)
+*.der
+*.pem
+developer_key*
+
+# IDE / OS
+.DS_Store
+.vscode/

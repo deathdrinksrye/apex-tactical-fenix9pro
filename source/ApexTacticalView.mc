@@ -1,0 +1,382 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
+import Toybox.WatchUi;
+
+class ApexTacticalView extends WatchUi.WatchFace {
+
+    private var _provider as DataProvider;
+    private var _isSleeping as Boolean = false;
+    private var _accentColor as Number = 0xFF8C1A;
+    private var _accentDimColor as Number = 0x7C3F08;
+    private var _secondaryColor as Number = 0x22D3EE;
+    private var _showSeconds as Boolean = true;
+    private var _aodMinimal as Boolean = true;
+    private var _useCelsius as Boolean = false;
+    private var _useMeters as Boolean = true;
+    private var _showBezelTicks as Boolean = true;
+
+    // 4-step diamond pixel shift pattern for AMOLED burn-in protection in AOD mode
+    private var _shiftOffsets as Array<Array<Number>> = [
+        [0, -2],
+        [2, 0],
+        [0, 2],
+        [-2, 0]
+    ];
+
+    function initialize() {
+        WatchFace.initialize();
+        _provider = new DataProvider();
+        reloadSettings();
+    }
+
+    function reloadSettings() as Void {
+        var theme = Settings.getThemeColors();
+        _accentColor = theme[:accent] as Number;
+        _accentDimColor = theme[:accentDim] as Number;
+        _secondaryColor = theme[:secondary] as Number;
+        _showSeconds = Settings.getBoolean("ShowSeconds", true);
+        _aodMinimal = Settings.getBoolean("AodMinimal", true);
+        _useCelsius = Settings.getBoolean("UseCelsius", false);
+        _useMeters = Settings.getBoolean("UseMeters", true);
+        _showBezelTicks = Settings.getBoolean("ShowBezelTicks", true);
+        _provider.setUseCelsius(_useCelsius);
+    }
+
+    function onLayout(dc as Dc) as Void {
+    }
+
+    function onShow() as Void {
+    }
+
+    function onHide() as Void {
+    }
+
+    function onEnterSleep() as Void {
+        _isSleeping = true;
+        WatchUi.requestUpdate();
+    }
+
+    function onExitSleep() as Void {
+        _isSleeping = false;
+        WatchUi.requestUpdate();
+    }
+
+    function onUpdate(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var cx = w / 2;
+        var cy = h / 2;
+
+        // Always pure black background for maximum AMOLED contrast & power savings
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+
+        if (dc has :setAntiAlias) {
+            dc.setAntiAlias(true);
+        }
+
+        var now = System.getClockTime();
+        var dateInfo = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
+        var data = _provider.collect();
+
+        if (_isSleeping && _aodMinimal) {
+            drawAodView(dc, cx, cy, now, dateInfo, data);
+            return;
+        }
+
+        drawActiveView(dc, cx, cy, w, h, now, dateInfo, data);
+    }
+
+    private function drawActiveView(
+        dc as Dc,
+        cx as Number,
+        cy as Number,
+        w as Number,
+        h as Number,
+        now as System.ClockTime,
+        dateInfo as Gregorian.Info,
+        data as WatchData
+    ) as Void {
+        // 1. Subtle radial bezel ring + 60 tick marks
+        if (_showBezelTicks) {
+            drawBezelTicks(dc, cx, cy, 218, now.sec);
+        }
+
+        // 2. Four tactical perimeter arcs (Battery, Body Battery, Steps, Readiness)
+        drawPerimeterArcs(dc, cx, cy, 198, data);
+
+        // 3. Top status bar: BT, Notifications, Alarm/DND + Date & Weather
+        drawTopStatusAndDate(dc, cx, dateInfo, data);
+
+        // 4. Hero digital clock + stacked seconds & AM/PM
+        drawTimeBlock(dc, cx, cy - 16, now, false);
+
+        // 5. Biometric pill row: HR | HRV & BB | Readiness / Sleep
+        drawBiometricsRow(dc, cx, 294, data);
+
+        // 6. Lower environment strip: Sunrise/Sunset, Altitude/Pressure, Calories/Active Min
+        drawEnvironmentStrip(dc, cx, 356, data);
+    }
+
+    private function drawAodView(
+        dc as Dc,
+        cx as Number,
+        cy as Number,
+        now as System.ClockTime,
+        dateInfo as Gregorian.Info,
+        data as WatchData
+    ) as Void {
+        var idx = now.min % 4;
+        var ox = (_shiftOffsets[idx])[0];
+        var oy = (_shiftOffsets[idx])[1];
+
+        var scx = cx + ox;
+        var scy = cy + oy;
+
+        // Ultra-thin dim ring outline (<10% pixel duty cycle)
+        dc.setPenWidth(2);
+        dc.setColor(0x1E293B, Graphics.COLOR_TRANSPARENT);
+        dc.drawCircle(scx, scy, 206);
+
+        // Dim date
+        var dateStr = dateInfo.day_of_week.toUpper() + " " + dateInfo.day.format("%02d") + " " + dateInfo.month.toUpper();
+        dc.setColor(0x64748B, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(scx, scy - 96, Graphics.FONT_XTINY, dateStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Dimmed digital time (no seconds in AOD)
+        drawTimeBlock(dc, scx, scy - 8, now, true);
+
+        // Compact single-line HR & Battery summary
+        var hrStr = data.heartRate != null ? data.heartRate.toString() : "--";
+        var summary = "HR " + hrStr + "  •  BAT " + data.batteryPct.toString() + "%";
+        dc.setColor(0x64748B, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(scx, scy + 82, Graphics.FONT_XTINY, summary, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    private function drawBezelTicks(dc as Dc, cx as Number, cy as Number, radius as Number, currentSec as Number) as Void {
+        for (var i = 0; i < 60; i++) {
+            var angleDeg = i * 6 - 90;
+            var angleRad = Math.toRadians(angleDeg);
+            var isMajor = (i % 5 == 0);
+            var inner = isMajor ? radius - 10 : radius - 5;
+
+            var x1 = cx + Math.cos(angleRad) * inner;
+            var y1 = cy + Math.sin(angleRad) * inner;
+            var x2 = cx + Math.cos(angleRad) * radius;
+            var y2 = cy + Math.sin(angleRad) * radius;
+
+            if (i == currentSec && _showSeconds) {
+                dc.setColor(_accentColor, Graphics.COLOR_TRANSPARENT);
+                dc.setPenWidth(3);
+            } else if (isMajor) {
+                dc.setColor(0x64748B, Graphics.COLOR_TRANSPARENT);
+                dc.setPenWidth(2);
+            } else {
+                dc.setColor(0x1E293B, Graphics.COLOR_TRANSPARENT);
+                dc.setPenWidth(1);
+            }
+            dc.drawLine(x1.toNumber(), y1.toNumber(), x2.toNumber(), y2.toNumber());
+        }
+    }
+
+    private function drawPerimeterArcs(dc as Dc, cx as Number, cy as Number, r as Number, data as WatchData) as Void {
+        var arcW = 6;
+        // Top arc: Battery (120° to 60° CCW = upper arch)
+        var batFrac = clamp01(data.batteryPct / 100.0);
+        var batColor = data.batteryPct <= 15 ? 0xEF4444 : _accentColor;
+        drawGaugeArc(dc, cx, cy, r, 118, 62, batFrac, arcW, batColor, 0x1E293B);
+
+        // Left arc: Body Battery (152° to 208° -> sweep upward)
+        var bbVal = data.bodyBattery != null ? data.bodyBattery as Number : 0;
+        var bbFrac = clamp01(bbVal / 100.0);
+        drawGaugeArc(dc, cx, cy, r, 206, 154, bbFrac, arcW, _secondaryColor, 0x1E293B);
+
+        // Right arc: Steps goal progress (28° to -28° -> sweep upward)
+        var stepFrac = clamp01(data.steps.toFloat() / data.stepGoal.toFloat());
+        drawGaugeArc(dc, cx, cy, r, 334, 26, stepFrac, arcW, 0x4ADE80, 0x1E293B);
+
+        // Bottom arc: Training Readiness / Sleep Score fallback
+        var readyVal = data.trainingReadiness != null ? data.trainingReadiness as Number : (data.sleepScore != null ? data.sleepScore as Number : 0);
+        var readyFrac = clamp01(readyVal / 100.0);
+        drawGaugeArc(dc, cx, cy, r, 242, 298, readyFrac, arcW, 0xA855F7, 0x1E293B);
+    }
+
+    private function drawGaugeArc(
+        dc as Dc,
+        cx as Number,
+        cy as Number,
+        r as Number,
+        startDeg as Number,
+        endDeg as Number,
+        frac as Float,
+        penW as Number,
+        fgColor as Number,
+        bgColor as Number
+    ) as Void {
+        dc.setPenWidth(penW);
+        // Determine direction based on span
+        var span = endDeg - startDeg;
+        if (span > 180) {
+            span -= 360;
+        } else if (span < -180) {
+            span += 360;
+        }
+        var dir = span >= 0 ? Graphics.ARC_COUNTER_CLOCKWISE : Graphics.ARC_CLOCKWISE;
+
+        // Track
+        dc.setColor(bgColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawArc(cx, cy, r, dir, startDeg, endDeg);
+
+        // Active fill
+        if (frac > 0.01) {
+            var fillEnd = startDeg + (span * frac).toNumber();
+            dc.setColor(fgColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawArc(cx, cy, r, dir, startDeg, fillEnd);
+        }
+    }
+
+    private function drawTopStatusAndDate(dc as Dc, cx as Number, dateInfo as Gregorian.Info, data as WatchData) as Void {
+        // Battery readout centered right under top arc
+        var batLabel = "BAT " + data.batteryPct.toString() + "%";
+        if (data.batteryDays != null) {
+            batLabel = batLabel + " · " + (data.batteryDays as Float).format("%.0f") + "d";
+        }
+        dc.setColor(_accentColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 54, Graphics.FONT_XTINY, batLabel, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Status indicators row
+        var btColor = data.phoneConnected ? _secondaryColor : 0x475569;
+        dc.setColor(btColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx - 58, 86, Graphics.FONT_XTINY, data.phoneConnected ? "BT" : "NO BT", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        var notifColor = data.notificationCount > 0 ? _accentColor : 0x64748B;
+        dc.setColor(notifColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 86, Graphics.FONT_XTINY, "MSG " + data.notificationCount.toString(), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        var flagText = data.dndActive ? "DND" : (data.alarmCount > 0 ? "ALM" : "OK");
+        var flagColor = data.dndActive ? 0xEF4444 : (data.alarmCount > 0 ? 0xFBBF24 : 0x475569);
+        dc.setColor(flagColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx + 58, 86, Graphics.FONT_XTINY, flagText, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Date & Weather line
+        var dateStr = dateInfo.day_of_week.toUpper() + " " + dateInfo.day.format("%02d") + " " + dateInfo.month.toUpper();
+        var weatherStr = _provider.formatTemp(data.tempC);
+        dc.setColor(0xE2E8F0, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 120, Graphics.FONT_TINY, dateStr + "   " + weatherStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    private function drawTimeBlock(dc as Dc, cx as Number, cy as Number, now as System.ClockTime, isAod as Boolean) as Void {
+        var is24 = System.getDeviceSettings().is24Hour;
+        var hour = now.hour;
+        var amPm = "";
+        if (!is24) {
+            amPm = hour >= 12 ? "PM" : "AM";
+            hour = hour % 12;
+            if (hour == 0) {
+                hour = 12;
+            }
+        }
+
+        var timeStr = hour.format("%02d") + ":" + now.min.format("%02d");
+        var timeColor = isAod ? 0x94A3B8 : 0xF8FAFC;
+
+        // Slightly shift main time left when showing seconds column in active mode
+        var showSecCol = !isAod && _showSeconds;
+        var timeX = showSecCol ? cx - 28 : cx;
+
+        dc.setColor(timeColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(timeX, cy, Graphics.FONT_NUMBER_THAI_HOT, timeStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        if (showSecCol) {
+            var secX = cx + 124;
+            // Subtle accent divider bar
+            dc.setColor(_accentDimColor, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(secX - 28, cy - 32, 3, 64);
+
+            // Seconds
+            dc.setColor(_accentColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(secX + 6, cy - 14, Graphics.FONT_SMALL, now.sec.format("%02d"), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+            // AM/PM or 24H tag
+            dc.setColor(0x94A3B8, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(secX + 6, cy + 18, Graphics.FONT_XTINY, is24 ? "24H" : amPm, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+    }
+
+    private function drawBiometricsRow(dc as Dc, cx as Number, y as Number, data as WatchData) as Void {
+        // Hairline divider
+        dc.setColor(0x1E293B, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(1);
+        dc.drawLine(cx - 145, y - 28, cx + 145, y - 28);
+
+        var colOffset = 104;
+
+        // Left pill: HR
+        var hrVal = data.heartRate != null ? data.heartRate.toString() : "--";
+        drawMetricCell(dc, cx - colOffset, y, "HR", hrVal, 0xF87171);
+
+        // Center pill: Body Battery / HRV
+        var bbVal = data.bodyBattery != null ? data.bodyBattery.toString() : "--";
+        var bbSub = data.hrvStatus.equals("--") ? "BODY BAT" : "BB/" + data.hrvStatus;
+        drawMetricCell(dc, cx, y, bbSub, bbVal, _secondaryColor);
+
+        // Right pill: Readiness / Sleep
+        var trVal = data.trainingReadiness != null ? data.trainingReadiness.toString() : (data.sleepScore != null ? data.sleepScore.toString() : "--");
+        var trLabel = data.trainingReadiness != null ? "READY" : "SLEEP";
+        drawMetricCell(dc, cx + colOffset, y, trLabel, trVal, 0xC084FC);
+    }
+
+    private function drawMetricCell(dc as Dc, x as Number, y as Number, label as String, value as String, color as Number) as Void {
+        dc.setColor(0x64748B, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y - 12, Graphics.FONT_XTINY, label, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y + 14, Graphics.FONT_SMALL, value, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    private function drawEnvironmentStrip(dc as Dc, cx as Number, y as Number, data as WatchData) as Void {
+        // Steps & Calories & Active Min
+        var stepsStr = formatSteps(data.steps);
+        var actLine = stepsStr + " STP  ·  " + data.calories.toString() + " CAL  ·  " + data.activeMinutes.toString() + "m";
+        dc.setColor(0xCBD5E1, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, y - 14, Graphics.FONT_XTINY, actLine, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Sunrise / Sunset
+        var sunLine = "SR " + data.sunriseStr + "   SS " + data.sunsetStr;
+        dc.setColor(_accentColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, y + 14, Graphics.FONT_XTINY, sunLine, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // Altitude & Barometric pressure
+        var altStr = "--";
+        if (data.altitudeM != null) {
+            if (_useMeters) {
+                altStr = (data.altitudeM as Float).format("%.0f") + "m";
+            } else {
+                altStr = ((data.altitudeM as Float) * 3.28084).format("%.0f") + "ft";
+            }
+        }
+        var pressStr = data.pressureHpa != null ? (data.pressureHpa as Float).format("%.0f") + " hPa" : "-- hPa";
+        dc.setColor(0x64748B, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, y + 40, Graphics.FONT_XTINY, altStr + "  ·  " + pressStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    private function formatSteps(steps as Number) as String {
+        if (steps >= 1000) {
+            return (steps / 1000.0).format("%.1f") + "k";
+        }
+        return steps.toString();
+    }
+
+    private function clamp01(v as Float) as Float {
+        if (v < 0.0) {
+            return 0.0;
+        }
+        if (v > 1.0) {
+            return 1.0;
+        }
+        return v;
+    }
+}

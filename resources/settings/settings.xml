@@ -1,0 +1,26 @@
+<settings>
+    <setting propertyKey="@Properties.AccentTheme" title="@Strings.ThemeTitle">
+        <settingConfig type="list">
+            <listEntry value="0">@Strings.ThemeAmber</listEntry>
+            <listEntry value="1">@Strings.ThemeCyan</listEntry>
+            <listEntry value="2">@Strings.ThemeLime</listEntry>
+            <listEntry value="3">@Strings.ThemeRed</listEntry>
+            <listEntry value="4">@Strings.ThemeIce</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.ShowSeconds" title="@Strings.ShowSecondsTitle">
+        <settingConfig type="boolean"/>
+    </setting>
+    <setting propertyKey="@Properties.AodMinimal" title="@Strings.AodMinimalTitle">
+        <settingConfig type="boolean"/>
+    </setting>
+    <setting propertyKey="@Properties.UseCelsius" title="@Strings.UseCelsiusTitle">
+        <settingConfig type="boolean"/>
+    </setting>
+    <setting propertyKey="@Properties.UseMeters" title="@Strings.UseMetersTitle">
+        <settingConfig type="boolean"/>
+    </setting>
+    <setting propertyKey="@Properties.ShowBezelTicks" title="@Strings.ShowBezelTicksTitle">
+        <settingConfig type="boolean"/>
+    </setting>
+</settings>

@@ -1,0 +1,8 @@
+<properties>
+    <property id="AccentTheme" type="number">0</property>
+    <property id="ShowSeconds" type="boolean">true</property>
+    <property id="AodMinimal" type="boolean">true</property>
+    <property id="UseCelsius" type="boolean">false</property>
+    <property id="UseMeters" type="boolean">true</property>
+    <property id="ShowBezelTicks" type="boolean">true</property>
+</properties>

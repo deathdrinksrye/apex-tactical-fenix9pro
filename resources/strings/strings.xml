@@ -1,0 +1,14 @@
+<strings>
+    <string id="AppName">Apex Tactical</string>
+    <string id="ThemeTitle">Accent Theme</string>
+    <string id="ThemeAmber">Tactical Amber</string>
+    <string id="ThemeCyan">Signal Cyan</string>
+    <string id="ThemeLime">Stealth Lime</string>
+    <string id="ThemeRed">Night Ops Red</string>
+    <string id="ThemeIce">Titanium Ice</string>
+    <string id="ShowSecondsTitle">Show Seconds (Active)</string>
+    <string id="AodMinimalTitle">Minimal Burn-In Safe AOD</string>
+    <string id="UseCelsiusTitle">Temperature in Celsius</string>
+    <string id="UseMetersTitle">Altitude in Meters</string>
+    <string id="ShowBezelTicksTitle">Outer Tactical Bezel Ticks</string>
+</strings>
