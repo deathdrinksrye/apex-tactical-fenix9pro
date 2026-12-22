@@ -1,8 +1,18 @@
 <settings>
     <setting propertyKey="@Properties.VisualStyle" title="@Strings.VisualStyleTitle">
         <settingConfig type="list">
+            <listEntry value="2">@Strings.StyleLogo</listEntry>
             <listEntry value="0">@Strings.StyleTactical</listEntry>
             <listEntry value="1">@Strings.Style8Bit</listEntry>
+        </settingConfig>
+    </setting>
+    <setting propertyKey="@Properties.AccentTheme" title="@Strings.ThemeTitle">
+        <settingConfig type="list">
+            <listEntry value="4">@Strings.ThemeIce</listEntry>
+            <listEntry value="0">@Strings.ThemeAmber</listEntry>
+            <listEntry value="1">@Strings.ThemeCyan</listEntry>
+            <listEntry value="2">@Strings.ThemeLime</listEntry>
+            <listEntry value="3">@Strings.ThemeRed</listEntry>
         </settingConfig>
     </setting>
     <setting propertyKey="@Properties.RetroPalette" title="@Strings.RetroPaletteTitle">
@@ -13,14 +23,8 @@
             <listEntry value="3">@Strings.RetroCrt</listEntry>
         </settingConfig>
     </setting>
-    <setting propertyKey="@Properties.AccentTheme" title="@Strings.ThemeTitle">
-        <settingConfig type="list">
-            <listEntry value="0">@Strings.ThemeAmber</listEntry>
-            <listEntry value="1">@Strings.ThemeCyan</listEntry>
-            <listEntry value="2">@Strings.ThemeLime</listEntry>
-            <listEntry value="3">@Strings.ThemeRed</listEntry>
-            <listEntry value="4">@Strings.ThemeIce</listEntry>
-        </settingConfig>
+    <setting propertyKey="@Properties.ShowSpokes" title="@Strings.ShowSpokesTitle">
+        <settingConfig type="boolean"/>
     </setting>
     <setting propertyKey="@Properties.ShowSeconds" title="@Strings.ShowSecondsTitle">
         <settingConfig type="boolean"/>

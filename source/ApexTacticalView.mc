@@ -10,12 +10,13 @@ class ApexTacticalView extends WatchUi.WatchFace {
 
     private var _provider as DataProvider;
     private var _isSleeping as Boolean = false;
-    private var _visualStyle as Number = 1; // 0 = Tactical Modern, 1 = 8-Bit Arcade
-    private var _accentColor as Number = 0xFF8C1A;
-    private var _accentDimColor as Number = 0x7C3F08;
-    private var _secondaryColor as Number = 0x22D3EE;
+    private var _visualStyle as Number = 2; // 0 = Tactical, 1 = 8-Bit Arcade, 2 = DDR Logo Edition
+    private var _accentColor as Number = 0xE2E8F0;
+    private var _accentDimColor as Number = 0x475569;
+    private var _secondaryColor as Number = 0x94A3B8;
     private var _retro as Dictionary<Symbol, Number> = {};
     private var _showSeconds as Boolean = true;
+    private var _showSpokes as Boolean = true;
     private var _aodMinimal as Boolean = true;
     private var _useCelsius as Boolean = false;
     private var _useMeters as Boolean = true;
@@ -36,13 +37,14 @@ class ApexTacticalView extends WatchUi.WatchFace {
     }
 
     function reloadSettings() as Void {
-        _visualStyle = Settings.getNumber("VisualStyle", 1);
+        _visualStyle = Settings.getNumber("VisualStyle", 2);
         var theme = Settings.getThemeColors();
         _accentColor = theme[:accent] as Number;
         _accentDimColor = theme[:accentDim] as Number;
         _secondaryColor = theme[:secondary] as Number;
         _retro = Settings.getRetroPalette();
         _showSeconds = Settings.getBoolean("ShowSeconds", true);
+        _showSpokes = Settings.getBoolean("ShowSpokes", true);
         _aodMinimal = Settings.getBoolean("AodMinimal", true);
         _useCelsius = Settings.getBoolean("UseCelsius", false);
         _useMeters = Settings.getBoolean("UseMeters", true);
@@ -80,12 +82,21 @@ class ApexTacticalView extends WatchUi.WatchFace {
         dc.clear();
 
         if (dc has :setAntiAlias) {
-            dc.setAntiAlias(_visualStyle == 0);
+            dc.setAntiAlias(_visualStyle != 1);
         }
 
         var now = System.getClockTime();
         var dateInfo = Gregorian.info(Time.now(), Time.FORMAT_MEDIUM);
         var data = _provider.collect();
+
+        if (_visualStyle == 2) {
+            if (_isSleeping && _aodMinimal) {
+                drawLogoAodView(dc, cx, cy, now, dateInfo, data);
+            } else {
+                drawLogoActiveView(dc, cx, cy, now, dateInfo, data);
+            }
+            return;
+        }
 
         if (_visualStyle == 1) {
             if (_isSleeping && _aodMinimal) {
@@ -527,6 +538,122 @@ class ApexTacticalView extends WatchUi.WatchFace {
         var hrStr = data.heartRate != null ? data.heartRate.toString() : "--";
         dc.setColor(0x475569, Graphics.COLOR_TRANSPARENT);
         dc.drawText(scx, scy + 68, Graphics.FONT_XTINY, dateStr + "  •  HR " + hrStr + "  •  " + data.batteryPct.toString() + "%", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    // -------------------------------------------------------------------------
+    // DEATH DRINKS RYE — LOGO EDITION (SMOOTH ANTI-ALIASED)
+    // -------------------------------------------------------------------------
+    private function drawLogoActiveView(
+        dc as Dc,
+        cx as Number,
+        cy as Number,
+        now as System.ClockTime,
+        dateInfo as Gregorian.Info,
+        data as WatchData
+    ) as Void {
+        var bone = 0xF1F5F9;
+        var slate = 0x94A3B8;
+        var tire = 0x334155;
+        var spoke = 0x1E293B;
+        var accent = _accentColor;
+
+        // 1. Knobby MTB / gravel tire bezel + optional radial spokes
+        LogoRenderer.drawTireWheel(dc, cx, cy, 200, 222, slate, tire, spoke, now.sec, _showSeconds ? accent : null, _showSpokes);
+
+        // 2. Twin smooth curved rye / wheat stalks along lower-left and lower-right rim
+        LogoRenderer.drawRyeStalks(dc, cx, cy, 178, slate, bone);
+
+        // 3. Arched "DEATH DRINKS RYE" wordmark along the top inner rim
+        LogoRenderer.drawArchedWordmark(dc, cx, cy, 180, "DEATH DRINKS RYE", bone);
+
+        // 4. Three-peak mountain range with signature jagged center ridge
+        LogoRenderer.drawMountains(dc, cx, 126, 0.92, bone, slate);
+
+        // 5. Crisp date & temperature nestled below the mountain base
+        var dateStr = dateInfo.day_of_week.toUpper() + " " + dateInfo.day.format("%02d") + " " + dateInfo.month.toUpper();
+        dc.setColor(slate, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 146, Graphics.FONT_XTINY, dateStr + "  ·  " + _provider.formatTemp(data.tempC), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // 6. Clean bold digital time centered in the wheel hub
+        var is24 = System.getDeviceSettings().is24Hour;
+        var hour = now.hour;
+        var amPm = "";
+        if (!is24) {
+            amPm = hour >= 12 ? "PM" : "AM";
+            hour = hour % 12;
+            if (hour == 0) {
+                hour = 12;
+            }
+        }
+        var timeStr = hour.format("%02d") + ":" + now.min.format("%02d");
+        dc.setColor(bone, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 202, Graphics.FONT_NUMBER_THAI_HOT, timeStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // 7. Focal-point smooth skull emblem flanked by HR & Battery
+        LogoRenderer.drawSkull(dc, cx, 294, 1.08, bone, bone);
+
+        var hrVal = data.heartRate != null ? data.heartRate.toString() : "--";
+        dc.setColor(slate, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx - 98, 282, Graphics.FONT_XTINY, "HR", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.setColor(accent, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx - 98, 306, Graphics.FONT_SMALL, hrVal, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        dc.setColor(slate, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx + 98, 282, Graphics.FONT_XTINY, "BAT", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.setColor(accent, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx + 98, 306, Graphics.FONT_SMALL, data.batteryPct.toString() + "%", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        // 8. Quiet bottom telemetry strip flanked by twin 4-point sparkles
+        var altStr = "--";
+        if (data.altitudeM != null) {
+            altStr = _useMeters ? (data.altitudeM as Float).format("%.0f") + "m" : ((data.altitudeM as Float) * 3.28084).format("%.0f") + "ft";
+        }
+        var footer = formatSteps(data.steps) + " STP  ·  " + altStr;
+        dc.setColor(slate, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, 372, Graphics.FONT_XTINY, footer, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        LogoRenderer.drawSparkle(dc, cx - 78, 392, 8, bone);
+        if (_showSeconds) {
+            dc.setColor(slate, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(cx, 392, Graphics.FONT_XTINY, now.sec.format("%02d") + (is24 ? "  24H" : "  " + amPm), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+        LogoRenderer.drawSparkle(dc, cx + 78, 392, 8, bone);
+    }
+
+    private function drawLogoAodView(
+        dc as Dc,
+        cx as Number,
+        cy as Number,
+        now as System.ClockTime,
+        dateInfo as Gregorian.Info,
+        data as WatchData
+    ) as Void {
+        var idx = now.min % 4;
+        var ox = (_shiftOffsets[idx])[0];
+        var oy = (_shiftOffsets[idx])[1];
+        var scx = cx + ox;
+        var scy = cy + oy;
+
+        var is24 = System.getDeviceSettings().is24Hour;
+        var hour = now.hour;
+        if (!is24) {
+            hour = hour % 12;
+            if (hour == 0) {
+                hour = 12;
+            }
+        }
+        var timeStr = hour.format("%02d") + ":" + now.min.format("%02d");
+
+        // Dim outline skull + minimal time stay well under the 10% AMOLED AOD pixel budget
+        LogoRenderer.drawSkull(dc, scx, scy - 78, 0.72, 0x475569, null);
+
+        dc.setColor(0x94A3B8, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(scx, scy + 10, Graphics.FONT_NUMBER_THAI_HOT, timeStr, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        var dateStr = dateInfo.day_of_week.toUpper() + " " + dateInfo.day.format("%02d");
+        var hrStr = data.heartRate != null ? data.heartRate.toString() : "--";
+        dc.setColor(0x475569, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(scx, scy + 84, Graphics.FONT_XTINY, dateStr + "  ·  HR " + hrStr + "  ·  " + data.batteryPct.toString() + "%", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     private function formatSteps(steps as Number) as String {

@@ -1,8 +1,9 @@
 <properties>
-    <property id="VisualStyle" type="number">1</property>
-    <property id="AccentTheme" type="number">0</property>
+    <property id="VisualStyle" type="number">2</property>
+    <property id="AccentTheme" type="number">4</property>
     <property id="RetroPalette" type="number">0</property>
     <property id="ShowSeconds" type="boolean">true</property>
+    <property id="ShowSpokes" type="boolean">true</property>
     <property id="AodMinimal" type="boolean">true</property>
     <property id="UseCelsius" type="boolean">false</property>
     <property id="UseMeters" type="boolean">true</property>

@@ -1,19 +1,21 @@
 <strings>
-    <string id="AppName">Apex Tactical</string>
+    <string id="AppName">Death Drinks Rye</string>
     <string id="VisualStyleTitle">Visual Style</string>
+    <string id="StyleLogo">DDR Logo Edition</string>
     <string id="StyleTactical">Tactical Modern</string>
     <string id="Style8Bit">8-Bit Arcade</string>
+    <string id="ShowSpokesTitle">Show Wheel Spokes (Logo)</string>
     <string id="RetroPaletteTitle">8-Bit Palette</string>
     <string id="RetroArcade">Arcade Neon</string>
     <string id="RetroGameBoy">Game Boy Green</string>
     <string id="RetroDungeon">NES Dungeon</string>
     <string id="RetroCrt">CRT Amber</string>
-    <string id="ThemeTitle">Tactical Accent Theme</string>
+    <string id="ThemeTitle">Accent Theme</string>
     <string id="ThemeAmber">Tactical Amber</string>
     <string id="ThemeCyan">Signal Cyan</string>
     <string id="ThemeLime">Stealth Lime</string>
     <string id="ThemeRed">Night Ops Red</string>
-    <string id="ThemeIce">Titanium Ice</string>
+    <string id="ThemeIce">Logo Slate / Ice</string>
     <string id="ShowSecondsTitle">Show Seconds (Active)</string>
     <string id="AodMinimalTitle">Minimal Burn-In Safe AOD</string>
     <string id="UseCelsiusTitle">Temperature in Celsius</string>
