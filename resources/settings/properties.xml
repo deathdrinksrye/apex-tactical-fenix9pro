@@ -4,6 +4,7 @@
     <property id="RetroPalette" type="number">0</property>
     <property id="ShowSeconds" type="boolean">true</property>
     <property id="ShowSpokes" type="boolean">true</property>
+    <property id="ShowSnowStrip" type="boolean">true</property>
     <property id="AodMinimal" type="boolean">true</property>
     <property id="UseCelsius" type="boolean">false</property>
     <property id="UseMeters" type="boolean">true</property>

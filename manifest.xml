@@ -7,7 +7,7 @@
         minApiLevel="5.0.0"
         name="@Strings.AppName"
         type="watchface"
-        version="1.0.0">
+        version="1.1.0">
 
         <iq:products>
             <iq:product id="fenix9pro47mm"/>
@@ -18,6 +18,8 @@
         </iq:products>
 
         <iq:permissions>
+            <iq:uses-permission id="Background"/>
+            <iq:uses-permission id="Communications"/>
             <iq:uses-permission id="ComplicationSubscriber"/>
             <iq:uses-permission id="SensorHistory"/>
             <iq:uses-permission id="UserProfile"/>

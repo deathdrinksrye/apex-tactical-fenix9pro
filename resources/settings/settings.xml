@@ -26,6 +26,9 @@
     <setting propertyKey="@Properties.ShowSpokes" title="@Strings.ShowSpokesTitle">
         <settingConfig type="boolean"/>
     </setting>
+    <setting propertyKey="@Properties.ShowSnowStrip" title="@Strings.ShowSnowStripTitle">
+        <settingConfig type="boolean"/>
+    </setting>
     <setting propertyKey="@Properties.ShowSeconds" title="@Strings.ShowSecondsTitle">
         <settingConfig type="boolean"/>
     </setting>

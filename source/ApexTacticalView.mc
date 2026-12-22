@@ -17,6 +17,7 @@ class ApexTacticalView extends WatchUi.WatchFace {
     private var _retro as Dictionary<Symbol, Number> = {};
     private var _showSeconds as Boolean = true;
     private var _showSpokes as Boolean = true;
+    private var _showSnowStrip as Boolean = true;
     private var _aodMinimal as Boolean = true;
     private var _useCelsius as Boolean = false;
     private var _useMeters as Boolean = true;
@@ -45,6 +46,7 @@ class ApexTacticalView extends WatchUi.WatchFace {
         _retro = Settings.getRetroPalette();
         _showSeconds = Settings.getBoolean("ShowSeconds", true);
         _showSpokes = Settings.getBoolean("ShowSpokes", true);
+        _showSnowStrip = Settings.getBoolean("ShowSnowStrip", true);
         _aodMinimal = Settings.getBoolean("AodMinimal", true);
         _useCelsius = Settings.getBoolean("UseCelsius", false);
         _useMeters = Settings.getBoolean("UseMeters", true);
@@ -603,13 +605,18 @@ class ApexTacticalView extends WatchUi.WatchFace {
         dc.setColor(accent, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx + 98, 306, Graphics.FONT_SMALL, data.batteryPct.toString() + "%", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
-        // 8. Quiet bottom telemetry strip flanked by twin 4-point sparkles
-        var altStr = "--";
-        if (data.altitudeM != null) {
-            altStr = _useMeters ? (data.altitudeM as Float).format("%.0f") + "m" : ((data.altitudeM as Float) * 3.28084).format("%.0f") + "ft";
+        // 8. Quiet bottom resort snowfall strip (or steps/alt fallback) flanked by twin 4-point sparkles
+        var footer = "";
+        if (_showSnowStrip) {
+            footer = SnowStore.getCompactStrip();
+        } else {
+            var altStr = "--";
+            if (data.altitudeM != null) {
+                altStr = _useMeters ? (data.altitudeM as Float).format("%.0f") + "m" : ((data.altitudeM as Float) * 3.28084).format("%.0f") + "ft";
+            }
+            footer = formatSteps(data.steps) + " STP  ·  " + altStr;
         }
-        var footer = formatSteps(data.steps) + " STP  ·  " + altStr;
-        dc.setColor(slate, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(_showSnowStrip ? accent : slate, Graphics.COLOR_TRANSPARENT);
         dc.drawText(cx, 372, Graphics.FONT_XTINY, footer, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
 
         LogoRenderer.drawSparkle(dc, cx - 78, 392, 8, bone);
